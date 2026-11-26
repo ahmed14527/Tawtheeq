@@ -1,0 +1,42 @@
+# Python / Django
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.Python
+.venv/
+venv/
+env/
+ENV/
+staticfiles/
+htmlcov/
+.coverage
+.pytest_cache/
+*.log
+
+# Database & generated media uploads
+db.sqlite3
+backend/media/face_photos/
+backend/media/foot_prints/
+backend/media/mother_ids/
+backend/media/qr_codes/
+backend/media/retina_prints/
+
+# Environment secrets
+.env
+.env.local
+.env.production
+
+# Frontend
+frontend/node_modules/
+frontend/dist/
+frontend/.vite/
+frontend/coverage/
+
+# Backups & OS
+backups/
+.DS_Store
+Thumbs.db
+*.swp
+.vscode/
+.idea/

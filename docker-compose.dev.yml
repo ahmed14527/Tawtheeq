@@ -1,0 +1,15 @@
+# Local development Compose override
+# Usage: docker compose -f docker-compose.yml -f docker-compose.dev.yml up --build
+
+services:
+  db:
+    ports:
+      - "${POSTGRES_PORT:-5432}:5432"
+
+  backend:
+    environment:
+      DJANGO_DEBUG: "True"
+      SEED_DEMO_DATA: "true"
+    ports:
+      - "${BACKEND_PORT:-8000}:8000"
+    command: ["python", "manage.py", "runserver", "0.0.0.0:8000"]
