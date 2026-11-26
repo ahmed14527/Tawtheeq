@@ -4,6 +4,7 @@ import {
   Baby as BabyIcon,
   ClipboardCheck,
   Droplets,
+  Globe,
   LayoutDashboard,
   LogOut,
   Menu,
@@ -14,20 +15,22 @@ import {
   X,
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
+import { useLanguage } from '../context/LanguageContext';
 import { StatusBadge } from './UI';
 
 export const AppLayout: React.FC = () => {
   const { user, isAdmin, isNurse, isApprovedNurse, logout } = useAuth();
+  const { t, toggleLang } = useLanguage();
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const navigate = useNavigate();
 
   const navItems = [
-    { to: '/', label: 'Clinical Overview', icon: LayoutDashboard, end: true },
-    { to: '/babies', label: 'Newborn Registry', icon: BabyIcon },
-    { to: '/ebm-inventory', label: 'EBM Inventory & QR', icon: Droplets },
-    { to: '/verifications', label: 'Milk Verification', icon: ClipboardCheck },
-    ...(isAdmin ? [{ to: '/admin/users', label: 'Staff & Approvals', icon: Users }] : []),
-    { to: '/profile', label: 'Profile & Security', icon: UserCircle2 },
+    { to: '/', label: t('nav.overview'), icon: LayoutDashboard, end: true },
+    { to: '/babies', label: t('nav.babies'), icon: BabyIcon },
+    { to: '/ebm-inventory', label: t('nav.inventory'), icon: Droplets },
+    { to: '/verifications', label: t('nav.verifications'), icon: ClipboardCheck },
+    ...(isAdmin ? [{ to: '/admin/users', label: t('nav.adminUsers'), icon: Users }] : []),
+    { to: '/profile', label: t('nav.profile'), icon: UserCircle2 },
   ];
 
   const handleLogout = async () => {
@@ -37,6 +40,7 @@ export const AppLayout: React.FC = () => {
 
   const roleBadgeVariant =
     user?.role === 'Admin' ? 'indigo' : user?.role === 'Nurse' ? 'teal' : 'slate';
+  const roleLabel = user?.role ? t(`role.${user.role}`) : '';
 
   const SidebarContent = () => (
     <div className="flex h-full flex-col bg-slate-900 text-slate-100">
@@ -46,15 +50,17 @@ export const AppLayout: React.FC = () => {
             <ShieldCheck className="h-6 w-6" />
           </div>
           <div>
-            <span className="block text-base font-bold tracking-tight text-white">Tawtheeq</span>
-            <span className="font-arabic block text-xs text-teal-300">توثيق • NICU Safety</span>
+            <span className="block text-base font-bold tracking-tight text-white">
+              {t('brand.name')}
+            </span>
+            <span className="font-arabic block text-xs text-teal-300">{t('brand.subtitle')}</span>
           </div>
         </Link>
         <button
           type="button"
           onClick={() => setMobileMenuOpen(false)}
           className="rounded-lg p-1.5 text-slate-400 hover:bg-slate-800 hover:text-white lg:hidden"
-          aria-label="Close navigation"
+          aria-label={t('common.close')}
         >
           <X className="h-5 w-5" />
         </button>
@@ -84,7 +90,16 @@ export const AppLayout: React.FC = () => {
         })}
       </nav>
 
-      <div className="border-t border-slate-800 p-4">
+      <div className="space-y-3 border-t border-slate-800 p-4">
+        <button
+          type="button"
+          onClick={toggleLang}
+          className="flex w-full items-center justify-center gap-2 rounded-xl border border-slate-700 bg-slate-800/60 px-3 py-2 text-xs font-semibold text-teal-300 transition-colors hover:bg-slate-800 hover:text-white"
+        >
+          <Globe className="h-3.5 w-3.5" />
+          {t('common.switchLang')}
+        </button>
+
         <div className="rounded-xl bg-slate-800/70 p-3">
           <div className="flex items-center justify-between gap-2">
             <div className="min-w-0">
@@ -95,7 +110,7 @@ export const AppLayout: React.FC = () => {
               </p>
               <p className="truncate text-xs text-slate-400">{user?.email}</p>
             </div>
-            <StatusBadge label={user?.role || ''} variant={roleBadgeVariant} />
+            <StatusBadge label={roleLabel} variant={roleBadgeVariant} />
           </div>
           <button
             type="button"
@@ -103,7 +118,7 @@ export const AppLayout: React.FC = () => {
             className="mt-3 flex w-full items-center justify-center gap-2 rounded-lg border border-slate-700 px-3 py-2 text-xs font-medium text-slate-200 transition-colors hover:bg-slate-700 hover:text-white"
           >
             <LogOut className="h-3.5 w-3.5" />
-            Sign Out
+            {t('common.signOut')}
           </button>
         </div>
       </div>
@@ -112,8 +127,8 @@ export const AppLayout: React.FC = () => {
 
   return (
     <div className="flex min-h-screen bg-slate-50">
-      {/* Desktop sidebar */}
-      <aside className="no-print hidden w-68 shrink-0 lg:fixed lg:inset-y-0 lg:block">
+      {/* Desktop sidebar (RTL/LTR aware via inset-y-0 start-0) */}
+      <aside className="no-print hidden w-68 shrink-0 lg:fixed lg:inset-y-0 lg:start-0 lg:block">
         <SidebarContent />
       </aside>
 
@@ -131,7 +146,7 @@ export const AppLayout: React.FC = () => {
       )}
 
       {/* Main content area */}
-      <div className="flex min-w-0 flex-1 flex-col lg:pl-68">
+      <div className="flex min-w-0 flex-1 flex-col lg:ps-68">
         <header className="no-print sticky top-0 z-30 flex items-center justify-between border-b border-slate-200 bg-white/95 px-4 py-3 backdrop-blur-xs sm:px-6 lg:hidden">
           <button
             type="button"
@@ -141,8 +156,18 @@ export const AppLayout: React.FC = () => {
           >
             <Menu className="h-5 w-5" />
           </button>
-          <span className="text-sm font-bold text-slate-900">Tawtheeq NICU</span>
-          <StatusBadge label={user?.role || ''} variant={roleBadgeVariant} />
+          <span className="text-sm font-bold text-slate-900">{t('brand.name')}</span>
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              onClick={toggleLang}
+              className="inline-flex items-center gap-1 rounded-lg border border-slate-200 px-2.5 py-1 text-xs font-semibold text-teal-800 hover:bg-slate-50"
+            >
+              <Globe className="h-3.5 w-3.5" />
+              {t('common.switchLang')}
+            </button>
+            <StatusBadge label={roleLabel} variant={roleBadgeVariant} />
+          </div>
         </header>
 
         {isNurse && !isApprovedNurse && (
@@ -150,9 +175,7 @@ export const AppLayout: React.FC = () => {
             <div className="mx-auto flex max-w-7xl items-center gap-2.5">
               <ShieldAlert className="h-4.5 w-4.5 shrink-0 text-amber-700" />
               <p>
-                <strong>Pending Nurse Approval:</strong> Your nurse account is awaiting administrator
-                verification. You may review records, but Two-Nurse Milk Verification sign-offs are
-                locked until approved.
+                <strong>{t('layout.pendingNurseTitle')}</strong> {t('layout.pendingNurseBody')}
               </p>
             </div>
           </div>

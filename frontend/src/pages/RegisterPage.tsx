@@ -1,10 +1,12 @@
 import React, { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { ShieldCheck } from 'lucide-react';
+import { Globe, ShieldCheck } from 'lucide-react';
 import { api, ApiError } from '../api/client';
+import { useLanguage } from '../context/LanguageContext';
 import { AlertBanner } from '../components/UI';
 
 export const RegisterPage: React.FC = () => {
+  const { t, toggleLang } = useLanguage();
   const navigate = useNavigate();
 
   const [form, setForm] = useState({
@@ -28,11 +30,11 @@ export const RegisterPage: React.FC = () => {
     setSuccess(null);
 
     if (!form.username.trim() || !form.email.trim() || !form.password) {
-      setError('Username, email, and password are required.');
+      setError(t('register.requiredError'));
       return;
     }
     if (form.password !== form.password2) {
-      setError('Passwords do not match.');
+      setError(t('register.mismatchError'));
       return;
     }
 
@@ -44,29 +46,36 @@ export const RegisterPage: React.FC = () => {
         email: form.email.trim(),
       });
       setSuccess(
-        form.role === 'Nurse'
-          ? 'Nurse account registered! An administrator must approve your account before you can perform milk verifications.'
-          : 'Parent account registered successfully! You can now sign in.',
+        form.role === 'Nurse' ? t('register.nurseSuccess') : t('register.parentSuccess'),
       );
       setTimeout(() => navigate('/login'), 1800);
     } catch (err) {
-      setError(err instanceof ApiError ? err.message : 'Registration failed.');
+      setError(err instanceof ApiError ? err.message : t('register.failedError'));
     } finally {
       setSubmitting(false);
     }
   };
 
   return (
-    <div className="flex min-h-screen flex-col justify-center bg-gradient-to-br from-slate-900 via-slate-900 to-teal-950 px-4 py-10 sm:px-6 lg:px-8">
+    <div className="relative flex min-h-screen flex-col justify-center bg-gradient-to-br from-slate-900 via-slate-900 to-teal-950 px-4 py-10 sm:px-6 lg:px-8">
+      <div className="absolute top-5 end-5">
+        <button
+          type="button"
+          onClick={toggleLang}
+          className="inline-flex items-center gap-2 rounded-xl border border-white/15 bg-white/10 px-3.5 py-2 text-xs font-semibold text-white backdrop-blur-xs transition-colors hover:bg-white/20"
+        >
+          <Globe className="h-4 w-4 text-teal-300" />
+          {t('common.switchLang')}
+        </button>
+      </div>
+
       <div className="mx-auto w-full max-w-xl">
         <div className="text-center">
           <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl bg-teal-600 text-white">
             <ShieldCheck className="h-7 w-7" />
           </div>
-          <h1 className="mt-3 text-2xl font-bold text-white">Register for Tawtheeq</h1>
-          <p className="mt-1 text-sm text-teal-200">
-            Create a NICU Nurse or Parent portal account
-          </p>
+          <h1 className="mt-3 text-2xl font-bold text-white">{t('register.title')}</h1>
+          <p className="mt-1 text-sm text-teal-200">{t('register.subtitle')}</p>
         </div>
 
         <div className="mt-6 rounded-2xl border border-slate-200 bg-white p-6 shadow-2xl sm:p-8">
@@ -83,24 +92,26 @@ export const RegisterPage: React.FC = () => {
 
           <form onSubmit={handleSubmit} className="space-y-4" noValidate>
             <div>
-              <span className="block text-sm font-medium text-slate-700">Account Role</span>
+              <span className="block text-sm font-medium text-slate-700">
+                {t('register.roleLabel')}
+              </span>
               <div className="mt-2 grid grid-cols-2 gap-3">
                 {(['Nurse', 'Parent'] as const).map((roleOption) => (
                   <button
                     key={roleOption}
                     type="button"
                     onClick={() => setForm((f) => ({ ...f, role: roleOption }))}
-                    className={`rounded-xl border p-3 text-left transition-colors ${
+                    className={`rounded-xl border p-3 text-start transition-colors ${
                       form.role === roleOption
                         ? 'border-teal-600 bg-teal-50 text-teal-900 ring-1 ring-teal-600'
                         : 'border-slate-200 hover:bg-slate-50'
                     }`}
                   >
-                    <p className="text-sm font-semibold">{roleOption}</p>
+                    <p className="text-sm font-semibold">{t(`role.${roleOption}`)}</p>
                     <p className="mt-0.5 text-xs text-slate-500">
                       {roleOption === 'Nurse'
-                        ? 'Clinical staff (Admin approval required for verification)'
-                        : 'Read-only access to your linked infant records'}
+                        ? t('register.nurseDesc')
+                        : t('register.parentDesc')}
                     </p>
                   </button>
                 ))}
@@ -110,7 +121,7 @@ export const RegisterPage: React.FC = () => {
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
               <div>
                 <label htmlFor="reg-first-name" className="block text-sm font-medium text-slate-700">
-                  First Name
+                  {t('register.firstName')}
                 </label>
                 <input
                   id="reg-first-name"
@@ -123,7 +134,7 @@ export const RegisterPage: React.FC = () => {
               </div>
               <div>
                 <label htmlFor="reg-last-name" className="block text-sm font-medium text-slate-700">
-                  Last Name
+                  {t('register.lastName')}
                 </label>
                 <input
                   id="reg-last-name"
@@ -139,7 +150,7 @@ export const RegisterPage: React.FC = () => {
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
               <div>
                 <label htmlFor="reg-username" className="block text-sm font-medium text-slate-700">
-                  Username *
+                  {t('register.username')}
                 </label>
                 <input
                   id="reg-username"
@@ -152,7 +163,7 @@ export const RegisterPage: React.FC = () => {
               </div>
               <div>
                 <label htmlFor="reg-email" className="block text-sm font-medium text-slate-700">
-                  Email *
+                  {t('register.email')}
                 </label>
                 <input
                   id="reg-email"
@@ -168,7 +179,7 @@ export const RegisterPage: React.FC = () => {
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
               <div>
                 <label htmlFor="reg-phone" className="block text-sm font-medium text-slate-700">
-                  Phone
+                  {t('register.phone')}
                 </label>
                 <input
                   id="reg-phone"
@@ -180,7 +191,7 @@ export const RegisterPage: React.FC = () => {
               </div>
               <div>
                 <label htmlFor="reg-address" className="block text-sm font-medium text-slate-700">
-                  Department / Address
+                  {t('register.address')}
                 </label>
                 <input
                   id="reg-address"
@@ -195,7 +206,7 @@ export const RegisterPage: React.FC = () => {
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
               <div>
                 <label htmlFor="reg-password" className="block text-sm font-medium text-slate-700">
-                  Password *
+                  {t('register.password')}
                 </label>
                 <input
                   id="reg-password"
@@ -208,7 +219,7 @@ export const RegisterPage: React.FC = () => {
               </div>
               <div>
                 <label htmlFor="reg-password2" className="block text-sm font-medium text-slate-700">
-                  Confirm Password *
+                  {t('register.confirmPassword')}
                 </label>
                 <input
                   id="reg-password2"
@@ -226,14 +237,14 @@ export const RegisterPage: React.FC = () => {
               disabled={submitting}
               className="mt-2 w-full rounded-xl bg-teal-700 px-4 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-teal-800 disabled:opacity-60"
             >
-              {submitting ? 'Creating account...' : 'Create Account'}
+              {submitting ? t('register.submitting') : t('register.submit')}
             </button>
           </form>
 
           <p className="mt-5 text-center text-sm text-slate-600">
-            Already registered?{' '}
+            {t('register.alreadyRegistered')}{' '}
             <Link to="/login" className="font-semibold text-teal-700 hover:text-teal-800">
-              Sign in
+              {t('register.signInLink')}
             </Link>
           </p>
         </div>

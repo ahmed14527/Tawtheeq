@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import {
   ArrowLeft,
+  ArrowRight,
   Camera,
   Droplets,
   Eye,
@@ -14,6 +15,7 @@ import {
 } from 'lucide-react';
 import { api, ApiError } from '../api/client';
 import { useAuth } from '../context/AuthContext';
+import { useLanguage } from '../context/LanguageContext';
 import type {
   Baby,
   BabyEBMStats,
@@ -32,6 +34,7 @@ export const BabyDetailPage: React.FC = () => {
   const { id } = useParams<{ id: string }>();
   const babyId = Number(id);
   const { isParent } = useAuth();
+  const { t, isRtl } = useLanguage();
 
   const [tab, setTab] = useState<TabKey>('overview');
   const [baby, setBaby] = useState<Baby | null>(null);
@@ -49,7 +52,6 @@ export const BabyDetailPage: React.FC = () => {
   const [error, setError] = useState<string | null>(null);
   const [success, setSuccess] = useState<string | null>(null);
 
-  // Mother Info Modal
   const [motherModalOpen, setMotherModalOpen] = useState(false);
   const [motherForm, setMotherForm] = useState({
     name_en: '',
@@ -63,7 +65,6 @@ export const BabyDetailPage: React.FC = () => {
     delivery_type: 'Normal' as 'Normal' | 'C-Section',
   });
 
-  // Add Bottle Modal
   const [bottleModalOpen, setBottleModalOpen] = useState(false);
   const [bottleForm, setBottleForm] = useState({
     order: 1,
@@ -77,7 +78,6 @@ export const BabyDetailPage: React.FC = () => {
     notes: '',
   });
 
-  // Log EBM Use Modal
   const [useModalOpen, setUseModalOpen] = useState(false);
   const [useForm, setUseForm] = useState({
     ebm_bottle: '',
@@ -85,7 +85,6 @@ export const BabyDetailPage: React.FC = () => {
     notes: '',
   });
 
-  // Printable QR Modal
   const [qrBottle, setQrBottle] = useState<EBMBottle | null>(null);
 
   const loadAll = async () => {
@@ -126,7 +125,7 @@ export const BabyDetailPage: React.FC = () => {
       setStats(statsData);
       setVerifications(verRows);
     } catch (err) {
-      setError(err instanceof ApiError ? err.message : 'Unable to load newborn clinical chart.');
+      setError(err instanceof ApiError ? err.message : t('babyDetail.notFound'));
     } finally {
       setLoading(false);
     }
@@ -149,10 +148,10 @@ export const BabyDetailPage: React.FC = () => {
         await api.createMotherInfo({ ...motherForm, baby: babyId });
       }
       setMotherModalOpen(false);
-      setSuccess('Mother clinical information saved.');
+      setSuccess(t('babyDetail.savedMotherMsg'));
       await loadAll();
     } catch (err) {
-      setError(err instanceof ApiError ? err.message : 'Failed to save mother information.');
+      setError(err instanceof ApiError ? err.message : t('common.loading'));
     }
   };
 
@@ -167,10 +166,10 @@ export const BabyDetailPage: React.FC = () => {
       if (kind === 'footprint') await api.uploadFootPrint(babyId, file);
       if (kind === 'retina') await api.uploadRetinaPrint(babyId, file);
       if (kind === 'mother_id') await api.uploadMotherID(babyId, file);
-      setSuccess('Biometric / identity image uploaded successfully.');
+      setSuccess(t('babyDetail.uploadedImgMsg'));
       await loadAll();
     } catch (err) {
-      setError(err instanceof ApiError ? err.message : 'Failed to upload image.');
+      setError(err instanceof ApiError ? err.message : 'Upload failed');
     }
   };
 
@@ -192,10 +191,10 @@ export const BabyDetailPage: React.FC = () => {
         auto_generate_qr: true,
       });
       setBottleModalOpen(false);
-      setSuccess('EBM bottle logged and QR code generated.');
+      setSuccess(t('babyDetail.createdBottleMsg'));
       await loadAll();
     } catch (err) {
-      setError(err instanceof ApiError ? err.message : 'Failed to log EBM bottle.');
+      setError(err instanceof ApiError ? err.message : 'Failed to log bottle');
     }
   };
 
@@ -210,22 +209,21 @@ export const BabyDetailPage: React.FC = () => {
       });
       setUseModalOpen(false);
       setUseForm({ ebm_bottle: '', volume_used_ml: '', notes: '' });
-      setSuccess('Feeding consumption and discard recorded.');
+      setSuccess(t('babyDetail.loggedUseMsg'));
       await loadAll();
     } catch (err) {
-      setError(err instanceof ApiError ? err.message : 'Failed to record EBM usage.');
+      setError(err instanceof ApiError ? err.message : 'Failed to log usage');
     }
   };
 
-  if (loading) return <LoadingState label="Loading infant chart..." />;
+  if (loading) return <LoadingState label={t('babyDetail.loading')} />;
   if (!baby) {
-    return (
-      <AlertBanner
-        type="error"
-        message={error || 'Infant chart not found or you do not have access.'}
-      />
-    );
+    return <AlertBanner type="error" message={error || t('babyDetail.notFound')} />;
   }
+
+  const BackIcon = isRtl ? ArrowRight : ArrowLeft;
+  const primaryName = isRtl ? baby.name_ar : baby.name_en;
+  const secondaryName = isRtl ? baby.name_en : baby.name_ar;
 
   return (
     <div className="space-y-6">
@@ -235,20 +233,24 @@ export const BabyDetailPage: React.FC = () => {
             to="/babies"
             className="inline-flex items-center gap-1.5 text-xs font-medium text-slate-500 hover:text-teal-700"
           >
-            <ArrowLeft className="h-3.5 w-3.5" />
-            Back to Newborn Registry
+            <BackIcon className="h-3.5 w-3.5" />
+            {t('babyDetail.back')}
           </Link>
           <div className="mt-1 flex flex-wrap items-baseline gap-3">
-            <h1 className="text-2xl font-bold text-slate-900">{baby.name_en}</h1>
-            <span dir="rtl" className="font-arabic text-lg text-slate-600">
-              {baby.name_ar}
+            <h1 className="text-2xl font-bold text-slate-900">{primaryName}</h1>
+            <span dir={isRtl ? 'ltr' : 'rtl'} className="font-arabic text-lg text-slate-600">
+              {secondaryName}
             </span>
             <StatusBadge label={baby.mrn} variant="teal" />
           </div>
           <p className="mt-1 text-sm text-slate-500">
-            DOB {baby.date_of_birth} • {baby.days_of_life} days old • GA{' '}
-            {baby.gestational_age_at_birth}w / CGA {baby.corrected_gestational_age}w •{' '}
-            {baby.birth_weight} g
+            {t('babyDetail.metaLine', {
+              dob: baby.date_of_birth,
+              days: baby.days_of_life,
+              ga: baby.gestational_age_at_birth,
+              cga: baby.corrected_gestational_age,
+              weight: baby.birth_weight,
+            })}
           </p>
         </div>
         <Link
@@ -256,22 +258,26 @@ export const BabyDetailPage: React.FC = () => {
           className="inline-flex items-center gap-2 rounded-xl bg-teal-700 px-4 py-2.5 text-sm font-semibold text-white hover:bg-teal-800"
         >
           <ShieldCheck className="h-4 w-4" />
-          Milk Verification Station
+          {t('babyDetail.stationBtn')}
         </Link>
       </div>
 
       {error && <AlertBanner type="error" message={error} onDismiss={() => setError(null)} />}
       {success && <AlertBanner type="success" message={success} onDismiss={() => setSuccess(null)} />}
 
-      {/* Tab Bar */}
       <div className="no-print flex gap-1 overflow-x-auto border-b border-slate-200">
         {(
           [
-            ['overview', 'Overview & Mother'],
-            ['biometrics', `Biometrics (${facePhotos.length + footPrints.length + retinaPrints.length})`],
-            ['bottles', `EBM Bottles & QR (${bottles.length})`],
-            ['usage', `Feeding Usage (${uses.length})`],
-            ['verifications', `Verifications (${verifications.length})`],
+            ['overview', t('babyDetail.tabOverview')],
+            [
+              'biometrics',
+              t('babyDetail.tabBiometrics', {
+                count: facePhotos.length + footPrints.length + retinaPrints.length,
+              }),
+            ],
+            ['bottles', t('babyDetail.tabBottles', { count: bottles.length })],
+            ['usage', t('babyDetail.tabUsage', { count: uses.length })],
+            ['verifications', t('babyDetail.tabVerifications', { count: verifications.length })],
           ] as [TabKey, string][]
         ).map(([key, label]) => (
           <button
@@ -289,42 +295,53 @@ export const BabyDetailPage: React.FC = () => {
         ))}
       </div>
 
-      {/* TAB 1: Overview & Mother */}
       {tab === 'overview' && (
         <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
           <div className="rounded-2xl border border-slate-200 bg-white p-6">
-            <h2 className="text-base font-semibold text-slate-900">Newborn Admission Profile</h2>
+            <h2 className="text-base font-semibold text-slate-900">
+              {t('babyDetail.admissionTitle')}
+            </h2>
             <dl className="mt-4 grid grid-cols-2 gap-4 text-sm">
               <div>
-                <dt className="text-xs text-slate-400">Medical Record Number</dt>
+                <dt className="text-xs text-slate-400">{t('babies.mrn')}</dt>
                 <dd className="font-mono font-semibold text-slate-900">{baby.mrn}</dd>
               </div>
               <div>
-                <dt className="text-xs text-slate-400">Visit Number</dt>
+                <dt className="text-xs text-slate-400">{t('babies.fieldVisit').replace(' *', '')}</dt>
                 <dd className="font-medium text-slate-800">{baby.visit_number}</dd>
               </div>
               <div>
-                <dt className="text-xs text-slate-400">Passport / National ID</dt>
+                <dt className="text-xs text-slate-400">
+                  {t('babies.fieldPassport').replace(' *', '')}
+                </dt>
                 <dd className="font-medium text-slate-800">{baby.passport_or_id}</dd>
               </div>
               <div>
-                <dt className="text-xs text-slate-400">Birth Certificate ID</dt>
+                <dt className="text-xs text-slate-400">
+                  {t('babies.fieldBirthCert').replace(' *', '')}
+                </dt>
                 <dd className="font-medium text-slate-800">{baby.birth_certificate_id}</dd>
               </div>
               <div>
-                <dt className="text-xs text-slate-400">Gender</dt>
-                <dd className="capitalize font-medium text-slate-800">{baby.gender}</dd>
+                <dt className="text-xs text-slate-400">
+                  {t('babies.fieldGender').replace(' *', '')}
+                </dt>
+                <dd className="font-medium text-slate-800">{t(`gender.${baby.gender}`)}</dd>
               </div>
               <div>
-                <dt className="text-xs text-slate-400">Linked Parent Account</dt>
-                <dd className="font-medium text-slate-800">{baby.parent_full_name || 'Unassigned'}</dd>
+                <dt className="text-xs text-slate-400">{t('role.Parent')}</dt>
+                <dd className="font-medium text-slate-800">
+                  {baby.parent_full_name || t('babyDetail.unassigned')}
+                </dd>
               </div>
             </dl>
           </div>
 
           <div className="rounded-2xl border border-slate-200 bg-white p-6">
             <div className="flex items-center justify-between">
-              <h2 className="text-base font-semibold text-slate-900">Mother Clinical Information</h2>
+              <h2 className="text-base font-semibold text-slate-900">
+                {t('babyDetail.motherTitle')}
+              </h2>
               {!isParent && (
                 <button
                   type="button"
@@ -346,7 +363,7 @@ export const BabyDetailPage: React.FC = () => {
                   }}
                   className="rounded-lg border border-slate-300 px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50"
                 >
-                  {motherInfo ? 'Edit Mother Info' : 'Add Mother Info'}
+                  {motherInfo ? t('babyDetail.editMother') : t('babyDetail.addMother')}
                 </button>
               )}
             </div>
@@ -354,44 +371,49 @@ export const BabyDetailPage: React.FC = () => {
             {motherInfo ? (
               <dl className="mt-4 grid grid-cols-2 gap-4 text-sm">
                 <div>
-                  <dt className="text-xs text-slate-400">Mother Name</dt>
-                  <dd className="font-medium text-slate-900">{motherInfo.name_en}</dd>
-                  <dd dir="rtl" className="font-arabic text-xs text-slate-500">
-                    {motherInfo.name_ar}
+                  <dt className="text-xs text-slate-400">{t('babyDetail.motherName')}</dt>
+                  <dd className="font-medium text-slate-900">
+                    {isRtl ? motherInfo.name_ar : motherInfo.name_en}
+                  </dd>
+                  <dd dir={isRtl ? 'ltr' : 'rtl'} className="font-arabic text-xs text-slate-500">
+                    {isRtl ? motherInfo.name_en : motherInfo.name_ar}
                   </dd>
                 </div>
                 <div>
-                  <dt className="text-xs text-slate-400">Mother MRN / Age</dt>
+                  <dt className="text-xs text-slate-400">{t('babyDetail.motherMrnAge')}</dt>
                   <dd className="font-medium text-slate-800">
-                    {motherInfo.mother_mrn} • {motherInfo.age} yrs
+                    {motherInfo.mother_mrn} • {t('babyDetail.yearsUnit', { age: motherInfo.age })}
                   </dd>
                 </div>
                 <div>
-                  <dt className="text-xs text-slate-400">Obstetric History (G / P / A)</dt>
+                  <dt className="text-xs text-slate-400">{t('babyDetail.obstetricHistory')}</dt>
                   <dd className="font-medium text-slate-800">
                     G{motherInfo.gravida} P{motherInfo.para} A{motherInfo.abortion}
                   </dd>
                 </div>
                 <div>
-                  <dt className="text-xs text-slate-400">Delivery Type &amp; Date</dt>
+                  <dt className="text-xs text-slate-400">{t('babyDetail.deliveryTypeDate')}</dt>
                   <dd className="font-medium text-slate-800">
-                    {motherInfo.delivery_type} • {motherInfo.delivery_date}
+                    {motherInfo.delivery_type === 'Normal'
+                      ? t('babyDetail.deliveryNormal')
+                      : t('babyDetail.deliveryCSection')}{' '}
+                    • {motherInfo.delivery_date}
                   </dd>
                 </div>
               </dl>
             ) : (
-              <p className="mt-4 text-sm text-slate-500">
-                No mother clinical profile recorded yet.
-              </p>
+              <p className="mt-4 text-sm text-slate-500">{t('babyDetail.noMotherInfo')}</p>
             )}
 
             <div className="mt-6 border-t border-slate-100 pt-4">
               <div className="flex items-center justify-between">
-                <h3 className="text-sm font-semibold text-slate-800">Mother ID Scan</h3>
+                <h3 className="text-sm font-semibold text-slate-800">
+                  {t('babyDetail.motherIdTitle')}
+                </h3>
                 {!isParent && !motherId && (
                   <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg bg-teal-50 px-3 py-1.5 text-xs font-semibold text-teal-800 hover:bg-teal-100">
                     <Upload className="h-3.5 w-3.5" />
-                    Upload ID Scan
+                    {t('babyDetail.uploadIdScan')}
                     <input
                       type="file"
                       accept="image/*"
@@ -405,41 +427,42 @@ export const BabyDetailPage: React.FC = () => {
                 <div className="mt-3">
                   <img
                     src={motherId.id_image}
-                    alt={`Mother ID for ${baby.name_en}`}
+                    alt={t('babyDetail.motherIdTitle')}
                     className="h-40 w-full rounded-xl border border-slate-200 object-cover"
                   />
                   <p className="mt-1 text-xs text-slate-400">
-                    Scanned {new Date(motherId.scanned_at).toLocaleString()}
+                    {t('babyDetail.scannedAt', {
+                      date: new Date(motherId.scanned_at).toLocaleString(),
+                    })}
                   </p>
                 </div>
               ) : (
-                <p className="mt-2 text-xs text-slate-500">No Mother ID scan uploaded yet.</p>
+                <p className="mt-2 text-xs text-slate-500">{t('babyDetail.noMotherId')}</p>
               )}
             </div>
           </div>
         </div>
       )}
 
-      {/* TAB 2: Biometrics */}
       {tab === 'biometrics' && (
         <div className="grid grid-cols-1 gap-6 md:grid-cols-3">
           {(
             [
               {
                 key: 'face' as const,
-                title: 'Face Photos',
+                title: t('babyDetail.facePhotos'),
                 icon: <Camera className="h-4 w-4 text-teal-700" />,
                 items: facePhotos,
               },
               {
                 key: 'footprint' as const,
-                title: 'Footprints',
+                title: t('babyDetail.footprints'),
                 icon: <Footprints className="h-4 w-4 text-teal-700" />,
                 items: footPrints,
               },
               {
                 key: 'retina' as const,
-                title: 'Retina Prints',
+                title: t('babyDetail.retinaPrints'),
                 icon: <Eye className="h-4 w-4 text-teal-700" />,
                 items: retinaPrints,
               },
@@ -454,7 +477,7 @@ export const BabyDetailPage: React.FC = () => {
                 {!isParent && (
                   <label className="inline-flex cursor-pointer items-center gap-1 rounded-lg bg-teal-50 px-2.5 py-1 text-xs font-semibold text-teal-800 hover:bg-teal-100">
                     <Upload className="h-3.5 w-3.5" />
-                    Upload
+                    {t('common.upload')}
                     <input
                       type="file"
                       accept="image/*"
@@ -466,7 +489,7 @@ export const BabyDetailPage: React.FC = () => {
               </div>
               {section.items.length === 0 ? (
                 <p className="mt-6 text-center text-xs text-slate-400">
-                  No {section.title.toLowerCase()} enrolled yet.
+                  {t('babyDetail.noBiometricYet', { type: section.title })}
                 </p>
               ) : (
                 <div className="mt-4 space-y-3">
@@ -478,7 +501,9 @@ export const BabyDetailPage: React.FC = () => {
                         className="h-40 w-full object-cover"
                       />
                       <div className="bg-slate-50 px-3 py-1.5 text-[11px] text-slate-500">
-                        Captured {new Date(item.captured_at).toLocaleString()}
+                        {t('babyDetail.capturedAt', {
+                          date: new Date(item.captured_at).toLocaleString(),
+                        })}
                       </div>
                     </div>
                   ))}
@@ -489,7 +514,6 @@ export const BabyDetailPage: React.FC = () => {
         </div>
       )}
 
-      {/* TAB 3: EBM Bottles & QR */}
       {tab === 'bottles' && (
         <div className="space-y-4">
           {!isParent && (
@@ -508,7 +532,7 @@ export const BabyDetailPage: React.FC = () => {
                 className="inline-flex items-center gap-2 rounded-xl bg-teal-700 px-4 py-2 text-sm font-semibold text-white hover:bg-teal-800"
               >
                 <Plus className="h-4 w-4" />
-                Log EBM Bottle &amp; Generate QR
+                {t('babyDetail.logBottleBtn')}
               </button>
             </div>
           )}
@@ -516,8 +540,8 @@ export const BabyDetailPage: React.FC = () => {
           {bottles.length === 0 ? (
             <EmptyState
               icon={<Droplets className="h-6 w-6" />}
-              title="No EBM bottles logged"
-              description="Register expressed breast milk bottles to generate scannable QR labels."
+              title={t('babyDetail.noBottlesTitle')}
+              description={t('babyDetail.noBottlesDesc')}
             />
           ) : (
             <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
@@ -532,7 +556,7 @@ export const BabyDetailPage: React.FC = () => {
                         {b.unique_number}
                       </span>
                       <StatusBadge
-                        label={b.status.replace('_', ' ')}
+                        label={t(`bottleStatus.${b.status}`)}
                         variant={
                           b.status === 'stored'
                             ? 'emerald'
@@ -543,11 +567,14 @@ export const BabyDetailPage: React.FC = () => {
                       />
                     </div>
                     <p className="text-sm text-slate-700">
-                      Bottle #{b.bottle_number} • <strong>{b.volume_ml} mL</strong>
-                      {b.variable_volume && ' (Variable Volume)'}
+                      #{b.bottle_number} • <strong>{b.volume_ml} mL</strong>{' '}
+                      {b.variable_volume && t('babyDetail.variableVolume')}
                     </p>
                     <p className="text-xs text-slate-500">
-                      Expressed {b.date_expressed} • Delivered {b.date_delivered}
+                      {t('babyDetail.expressedDelivered', {
+                        exp: b.date_expressed,
+                        del: b.date_delivered,
+                      })}
                     </p>
                     <div className="flex gap-2 pt-2">
                       <button
@@ -556,19 +583,19 @@ export const BabyDetailPage: React.FC = () => {
                         className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50"
                       >
                         <QrCode className="h-3.5 w-3.5" />
-                        View / Print QR
+                        {t('babyDetail.viewPrintQr')}
                       </button>
                       {!isParent && (
                         <button
                           type="button"
                           onClick={async () => {
                             await api.reprintBottleQR(b.id);
-                            setSuccess(`QR label regenerated for ${b.unique_number}.`);
+                            setSuccess(t('babyDetail.reprintedQrMsg', { code: b.unique_number }));
                             await loadAll();
                           }}
                           className="inline-flex items-center gap-1.5 rounded-lg bg-teal-50 px-3 py-1.5 text-xs font-semibold text-teal-800 hover:bg-teal-100"
                         >
-                          Reprint QR
+                          {t('babyDetail.reprintQr')}
                         </button>
                       )}
                     </div>
@@ -587,29 +614,28 @@ export const BabyDetailPage: React.FC = () => {
         </div>
       )}
 
-      {/* TAB 4: Feeding Usage & Stats */}
       {tab === 'usage' && (
         <div className="space-y-5">
           {stats && (
             <div className="grid grid-cols-2 gap-4 sm:grid-cols-4">
               <div className="rounded-xl border border-slate-200 bg-white p-4">
-                <p className="text-xs text-slate-500">Total Volume Fed</p>
+                <p className="text-xs text-slate-500">{t('babyDetail.totalFed')}</p>
                 <p className="mt-1 text-xl font-bold text-teal-700">{stats.total_volume_used} mL</p>
               </div>
               <div className="rounded-xl border border-slate-200 bg-white p-4">
-                <p className="text-xs text-slate-500">Discarded Volume</p>
+                <p className="text-xs text-slate-500">{t('babyDetail.discardedVolume')}</p>
                 <p className="mt-1 text-xl font-bold text-amber-700">
                   {stats.total_discarded_volume} mL
                 </p>
               </div>
               <div className="rounded-xl border border-slate-200 bg-white p-4">
-                <p className="text-xs text-slate-500">Used / Discard Events</p>
+                <p className="text-xs text-slate-500">{t('babyDetail.usedDiscardEvents')}</p>
                 <p className="mt-1 text-xl font-bold text-slate-900">
                   {stats.total_used_bottles} / {stats.total_milk_discards}
                 </p>
               </div>
               <div className="rounded-xl border border-slate-200 bg-white p-4">
-                <p className="text-xs text-slate-500">Available / Variable</p>
+                <p className="text-xs text-slate-500">{t('babyDetail.availableVariable')}</p>
                 <p className="mt-1 text-xl font-bold text-slate-900">
                   {stats.available_bottles} / {stats.total_variable_ebm_bottles}
                 </p>
@@ -625,7 +651,7 @@ export const BabyDetailPage: React.FC = () => {
                 className="inline-flex items-center gap-2 rounded-xl bg-teal-700 px-4 py-2 text-sm font-semibold text-white hover:bg-teal-800"
               >
                 <Plus className="h-4 w-4" />
-                Record EBM Feeding Usage
+                {t('babyDetail.recordUseBtn')}
               </button>
             </div>
           )}
@@ -633,19 +659,19 @@ export const BabyDetailPage: React.FC = () => {
           {uses.length === 0 ? (
             <EmptyState
               icon={<Droplets className="h-6 w-6" />}
-              title="No EBM feedings recorded yet"
-              description="Record used volume after verified feeds to track infant intake and milk discards."
+              title={t('babyDetail.noUsageTitle')}
+              description={t('babyDetail.noUsageDesc')}
             />
           ) : (
             <div className="overflow-x-auto rounded-2xl border border-slate-200 bg-white">
               <table className="min-w-full divide-y divide-slate-200 text-sm">
-                <thead className="bg-slate-50 text-left text-xs font-semibold text-slate-500 uppercase">
+                <thead className="bg-slate-50 text-xs font-semibold text-slate-500 uppercase">
                   <tr>
-                    <th className="px-5 py-3">Bottle</th>
-                    <th className="px-5 py-3">Used (mL)</th>
-                    <th className="px-5 py-3">Discarded (mL)</th>
-                    <th className="px-5 py-3">Recorded By</th>
-                    <th className="px-5 py-3">Date</th>
+                    <th className="px-5 py-3 text-start">{t('babyDetail.colBottle')}</th>
+                    <th className="px-5 py-3 text-start">{t('babyDetail.colUsedMl')}</th>
+                    <th className="px-5 py-3 text-start">{t('babyDetail.colDiscardedMl')}</th>
+                    <th className="px-5 py-3 text-start">{t('babyDetail.colRecordedBy')}</th>
+                    <th className="px-5 py-3 text-start">{t('common.date')}</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100">
@@ -667,27 +693,26 @@ export const BabyDetailPage: React.FC = () => {
         </div>
       )}
 
-      {/* TAB 5: Verifications */}
       {tab === 'verifications' && (
         <div className="overflow-x-auto rounded-2xl border border-slate-200 bg-white">
           {verifications.length === 0 ? (
             <div className="p-6">
               <EmptyState
                 icon={<ShieldCheck className="h-6 w-6" />}
-                title="No verification history"
-                description="Two-nurse pre-feeding checks for this infant will appear here."
+                title={t('babyDetail.noVerTitle')}
+                description={t('babyDetail.noVerDesc')}
               />
             </div>
           ) : (
             <table className="min-w-full divide-y divide-slate-200 text-sm">
-              <thead className="bg-slate-50 text-left text-xs font-semibold text-slate-500 uppercase">
+              <thead className="bg-slate-50 text-xs font-semibold text-slate-500 uppercase">
                 <tr>
-                  <th className="px-5 py-3">Bottle QR</th>
-                  <th className="px-5 py-3">Nurse 1</th>
-                  <th className="px-5 py-3">Nurse 2</th>
-                  <th className="px-5 py-3">Biometrics</th>
-                  <th className="px-5 py-3">Status</th>
-                  <th className="px-5 py-3">Time</th>
+                  <th className="px-5 py-3 text-start">{t('dashboard.colBottleQr')}</th>
+                  <th className="px-5 py-3 text-start">{t('dashboard.colNurse1')}</th>
+                  <th className="px-5 py-3 text-start">{t('dashboard.colNurse2')}</th>
+                  <th className="px-5 py-3 text-start">{t('babyDetail.colBiometrics')}</th>
+                  <th className="px-5 py-3 text-start">{t('common.status')}</th>
+                  <th className="px-5 py-3 text-start">{t('common.time')}</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100">
@@ -695,20 +720,20 @@ export const BabyDetailPage: React.FC = () => {
                   <tr key={v.id}>
                     <td className="px-5 py-3 font-mono text-xs">{v.bottle_unique_number}</td>
                     <td className="px-5 py-3">{v.nurse_one_name || '—'}</td>
-                    <td className="px-5 py-3">{v.nurse_two_name || 'Pending'}</td>
+                    <td className="px-5 py-3">{v.nurse_two_name || t('common.pending')}</td>
                     <td className="px-5 py-3 text-xs">
                       {[
-                        v.verify_face_with_qr && 'Face',
-                        v.verify_footprint_with_qr && 'Footprint',
-                        v.verify_retina_with_qr && 'Retina',
-                        v.verify_mother_id_or_fingerprint && 'Mother ID',
+                        v.verify_face_with_qr && t('babyDetail.facePhotos'),
+                        v.verify_footprint_with_qr && t('babyDetail.footprints'),
+                        v.verify_retina_with_qr && t('babyDetail.retinaPrints'),
+                        v.verify_mother_id_or_fingerprint && t('babyDetail.motherIdTitle'),
                       ]
                         .filter(Boolean)
-                        .join(', ') || 'None'}
+                        .join('، ') || t('common.none')}
                     </td>
                     <td className="px-5 py-3">
                       <StatusBadge
-                        label={v.status.toUpperCase()}
+                        label={t(`verStatus.${v.status}`)}
                         variant={
                           v.status === 'verified'
                             ? 'emerald'
@@ -729,16 +754,17 @@ export const BabyDetailPage: React.FC = () => {
         </div>
       )}
 
-      {/* Mother Info Modal */}
       <Modal
         open={motherModalOpen}
-        title="Mother Clinical Information"
+        title={t('babyDetail.motherModalTitle')}
         onClose={() => setMotherModalOpen(false)}
       >
         <form onSubmit={handleSaveMother} className="space-y-4">
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
             <div>
-              <label className="block text-xs font-medium text-slate-700">Name (English) *</label>
+              <label className="block text-xs font-medium text-slate-700">
+                {t('babies.fieldNameEn')}
+              </label>
               <input
                 required
                 value={motherForm.name_en}
@@ -747,7 +773,9 @@ export const BabyDetailPage: React.FC = () => {
               />
             </div>
             <div>
-              <label className="block text-xs font-medium text-slate-700">Name (Arabic) *</label>
+              <label className="block text-xs font-medium text-slate-700">
+                {t('babies.fieldNameAr')}
+              </label>
               <input
                 required
                 dir="rtl"
@@ -757,7 +785,9 @@ export const BabyDetailPage: React.FC = () => {
               />
             </div>
             <div>
-              <label className="block text-xs font-medium text-slate-700">Mother MRN *</label>
+              <label className="block text-xs font-medium text-slate-700">
+                {t('babyDetail.motherMrnField')}
+              </label>
               <input
                 required
                 value={motherForm.mother_mrn}
@@ -766,7 +796,9 @@ export const BabyDetailPage: React.FC = () => {
               />
             </div>
             <div>
-              <label className="block text-xs font-medium text-slate-700">Age *</label>
+              <label className="block text-xs font-medium text-slate-700">
+                {t('babyDetail.ageField')}
+              </label>
               <input
                 type="number"
                 required
@@ -778,7 +810,9 @@ export const BabyDetailPage: React.FC = () => {
               />
             </div>
             <div>
-              <label className="block text-xs font-medium text-slate-700">Gravida *</label>
+              <label className="block text-xs font-medium text-slate-700">
+                {t('babyDetail.gravidaField')}
+              </label>
               <input
                 type="number"
                 min="0"
@@ -789,7 +823,9 @@ export const BabyDetailPage: React.FC = () => {
               />
             </div>
             <div>
-              <label className="block text-xs font-medium text-slate-700">Para *</label>
+              <label className="block text-xs font-medium text-slate-700">
+                {t('babyDetail.paraField')}
+              </label>
               <input
                 type="number"
                 min="0"
@@ -800,18 +836,24 @@ export const BabyDetailPage: React.FC = () => {
               />
             </div>
             <div>
-              <label className="block text-xs font-medium text-slate-700">Abortion *</label>
+              <label className="block text-xs font-medium text-slate-700">
+                {t('babyDetail.abortionField')}
+              </label>
               <input
                 type="number"
                 min="0"
                 required
                 value={motherForm.abortion}
-                onChange={(e) => setMotherForm((f) => ({ ...f, abortion: Number(e.target.value) }))}
+                onChange={(e) =>
+                  setMotherForm((f) => ({ ...f, abortion: Number(e.target.value) }))
+                }
                 className="mt-1 w-full rounded-xl border border-slate-300 px-3 py-2 text-sm"
               />
             </div>
             <div>
-              <label className="block text-xs font-medium text-slate-700">Delivery Type *</label>
+              <label className="block text-xs font-medium text-slate-700">
+                {t('babyDetail.deliveryTypeField')}
+              </label>
               <select
                 value={motherForm.delivery_type}
                 onChange={(e) =>
@@ -822,12 +864,14 @@ export const BabyDetailPage: React.FC = () => {
                 }
                 className="mt-1 w-full rounded-xl border border-slate-300 px-3 py-2 text-sm"
               >
-                <option value="Normal">Normal Vaginal Delivery</option>
-                <option value="C-Section">C-Section</option>
+                <option value="Normal">{t('babyDetail.deliveryNormal')}</option>
+                <option value="C-Section">{t('babyDetail.deliveryCSection')}</option>
               </select>
             </div>
             <div className="sm:col-span-2">
-              <label className="block text-xs font-medium text-slate-700">Delivery Date *</label>
+              <label className="block text-xs font-medium text-slate-700">
+                {t('babyDetail.deliveryDateField')}
+              </label>
               <input
                 type="date"
                 required
@@ -843,29 +887,30 @@ export const BabyDetailPage: React.FC = () => {
               onClick={() => setMotherModalOpen(false)}
               className="rounded-xl border border-slate-300 px-4 py-2 text-sm"
             >
-              Cancel
+              {t('common.cancel')}
             </button>
             <button
               type="submit"
               className="rounded-xl bg-teal-700 px-5 py-2 text-sm font-semibold text-white hover:bg-teal-800"
             >
-              Save Mother Profile
+              {t('babyDetail.saveMotherBtn')}
             </button>
           </div>
         </form>
       </Modal>
 
-      {/* Create Bottle Modal */}
       <Modal
         open={bottleModalOpen}
-        title="Log Expressed Breast Milk Bottle"
-        subtitle="A scannable bottle QR label will be generated automatically."
+        title={t('babyDetail.bottleModalTitle')}
+        subtitle={t('babyDetail.bottleModalSubtitle')}
         onClose={() => setBottleModalOpen(false)}
       >
         <form onSubmit={handleCreateBottle} className="space-y-4">
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
             <div>
-              <label className="block text-xs font-medium text-slate-700">Unique QR Number *</label>
+              <label className="block text-xs font-medium text-slate-700">
+                {t('babyDetail.uniqueQrField')}
+              </label>
               <input
                 required
                 value={bottleForm.unique_number}
@@ -874,7 +919,9 @@ export const BabyDetailPage: React.FC = () => {
               />
             </div>
             <div>
-              <label className="block text-xs font-medium text-slate-700">Volume (mL) *</label>
+              <label className="block text-xs font-medium text-slate-700">
+                {t('babyDetail.volumeField')}
+              </label>
               <input
                 type="number"
                 step="0.5"
@@ -888,7 +935,9 @@ export const BabyDetailPage: React.FC = () => {
               />
             </div>
             <div>
-              <label className="block text-xs font-medium text-slate-700">Bottle Number *</label>
+              <label className="block text-xs font-medium text-slate-700">
+                {t('babyDetail.bottleNumberField')}
+              </label>
               <input
                 type="number"
                 min="1"
@@ -901,7 +950,9 @@ export const BabyDetailPage: React.FC = () => {
               />
             </div>
             <div>
-              <label className="block text-xs font-medium text-slate-700">Order # *</label>
+              <label className="block text-xs font-medium text-slate-700">
+                {t('babyDetail.orderNumberField')}
+              </label>
               <input
                 type="number"
                 min="1"
@@ -912,7 +963,9 @@ export const BabyDetailPage: React.FC = () => {
               />
             </div>
             <div>
-              <label className="block text-xs font-medium text-slate-700">Date Expressed *</label>
+              <label className="block text-xs font-medium text-slate-700">
+                {t('babyDetail.dateExpressedField')}
+              </label>
               <input
                 type="date"
                 required
@@ -922,7 +975,9 @@ export const BabyDetailPage: React.FC = () => {
               />
             </div>
             <div>
-              <label className="block text-xs font-medium text-slate-700">Date Delivered *</label>
+              <label className="block text-xs font-medium text-slate-700">
+                {t('babyDetail.dateDeliveredField')}
+              </label>
               <input
                 type="date"
                 required
@@ -941,7 +996,7 @@ export const BabyDetailPage: React.FC = () => {
               }
               className="rounded border-slate-300 text-teal-700"
             />
-            Variable-volume bottle
+            {t('babyDetail.varVolumeCheckbox')}
           </label>
           <div className="flex justify-end gap-3 border-t border-slate-200 pt-4">
             <button
@@ -949,45 +1004,48 @@ export const BabyDetailPage: React.FC = () => {
               onClick={() => setBottleModalOpen(false)}
               className="rounded-xl border border-slate-300 px-4 py-2 text-sm"
             >
-              Cancel
+              {t('common.cancel')}
             </button>
             <button
               type="submit"
               className="rounded-xl bg-teal-700 px-5 py-2 text-sm font-semibold text-white hover:bg-teal-800"
             >
-              Save Bottle &amp; Generate QR
+              {t('babyDetail.saveBottleBtn')}
             </button>
           </div>
         </form>
       </Modal>
 
-      {/* Log Usage Modal */}
       <Modal
         open={useModalOpen}
-        title="Record EBM Feeding Usage"
-        subtitle="Discarded volume is automatically calculated from bottle volume minus fed volume."
+        title={t('babyDetail.useModalTitle')}
+        subtitle={t('babyDetail.useModalSubtitle')}
         onClose={() => setUseModalOpen(false)}
         maxWidthClass="max-w-lg"
       >
         <form onSubmit={handleLogUse} className="space-y-4">
           <div>
-            <label className="block text-xs font-medium text-slate-700">EBM Bottle *</label>
+            <label className="block text-xs font-medium text-slate-700">
+              {t('babyDetail.colBottle')} *
+            </label>
             <select
               required
               value={useForm.ebm_bottle}
               onChange={(e) => setUseForm((f) => ({ ...f, ebm_bottle: e.target.value }))}
               className="mt-1 w-full rounded-xl border border-slate-300 px-3 py-2 text-sm"
             >
-              <option value="">Select bottle...</option>
+              <option value="">{t('babyDetail.selectBottle')}</option>
               {bottles.map((b) => (
                 <option key={b.id} value={b.id}>
-                  {b.unique_number} — {b.volume_ml} mL ({b.status})
+                  {b.unique_number} — {b.volume_ml} mL ({t(`bottleStatus.${b.status}`)})
                 </option>
               ))}
             </select>
           </div>
           <div>
-            <label className="block text-xs font-medium text-slate-700">Volume Fed (mL) *</label>
+            <label className="block text-xs font-medium text-slate-700">
+              {t('babyDetail.volumeFedField')}
+            </label>
             <input
               type="number"
               step="0.5"
@@ -999,7 +1057,9 @@ export const BabyDetailPage: React.FC = () => {
             />
           </div>
           <div>
-            <label className="block text-xs font-medium text-slate-700">Clinical Notes</label>
+            <label className="block text-xs font-medium text-slate-700">
+              {t('babyDetail.clinicalNotes')}
+            </label>
             <textarea
               rows={2}
               value={useForm.notes}
@@ -1013,22 +1073,21 @@ export const BabyDetailPage: React.FC = () => {
               onClick={() => setUseModalOpen(false)}
               className="rounded-xl border border-slate-300 px-4 py-2 text-sm"
             >
-              Cancel
+              {t('common.cancel')}
             </button>
             <button
               type="submit"
               className="rounded-xl bg-teal-700 px-5 py-2 text-sm font-semibold text-white hover:bg-teal-800"
             >
-              Record Usage
+              {t('babyDetail.recordUseSubmit')}
             </button>
           </div>
         </form>
       </Modal>
 
-      {/* Printable QR Label Modal */}
       <Modal
         open={Boolean(qrBottle)}
-        title="Printable Bottle QR Label"
+        title={t('babyDetail.qrLabelModalTitle')}
         onClose={() => setQrBottle(null)}
         maxWidthClass="max-w-md"
       >
@@ -1036,11 +1095,11 @@ export const BabyDetailPage: React.FC = () => {
           <div className="space-y-4 text-center">
             <div className="rounded-2xl border-2 border-dashed border-slate-300 bg-white p-6">
               <p className="text-xs font-semibold tracking-wider text-teal-700 uppercase">
-                Tawtheeq NICU EBM Label
+                {t('babyDetail.qrLabelHeader')}
               </p>
-              <p className="mt-1 text-lg font-bold text-slate-900">{baby.name_en}</p>
-              <p dir="rtl" className="font-arabic text-sm text-slate-600">
-                {baby.name_ar}
+              <p className="mt-1 text-lg font-bold text-slate-900">{primaryName}</p>
+              <p dir={isRtl ? 'ltr' : 'rtl'} className="font-arabic text-sm text-slate-600">
+                {secondaryName}
               </p>
               <p className="mt-1 font-mono text-xs text-slate-600">MRN: {baby.mrn}</p>
               {qrBottle.qr_code_url && (
@@ -1054,8 +1113,7 @@ export const BabyDetailPage: React.FC = () => {
                 {qrBottle.unique_number}
               </p>
               <p className="mt-1 text-xs text-slate-500">
-                Bottle #{qrBottle.bottle_number} • {qrBottle.volume_ml} mL • Expressed{' '}
-                {qrBottle.date_expressed}
+                #{qrBottle.bottle_number} • {qrBottle.volume_ml} mL • {qrBottle.date_expressed}
               </p>
             </div>
             <button
@@ -1064,7 +1122,7 @@ export const BabyDetailPage: React.FC = () => {
               className="no-print inline-flex items-center gap-2 rounded-xl bg-slate-900 px-5 py-2.5 text-sm font-semibold text-white hover:bg-slate-800"
             >
               <Printer className="h-4 w-4" />
-              Print Bottle Label
+              {t('babyDetail.printLabelBtn')}
             </button>
           </div>
         )}

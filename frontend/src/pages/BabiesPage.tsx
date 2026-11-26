@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import { Baby as BabyIcon, Edit2, Plus, Search, Trash2 } from 'lucide-react';
 import { api, ApiError } from '../api/client';
 import { useAuth } from '../context/AuthContext';
+import { useLanguage } from '../context/LanguageContext';
 import type { Baby, User } from '../types/api';
 import { AlertBanner, EmptyState, LoadingState, Modal, StatusBadge } from '../components/UI';
 
@@ -28,6 +29,7 @@ const emptyBabyForm = () => {
 
 export const BabiesPage: React.FC = () => {
   const { isAdmin, isParent } = useAuth();
+  const { t, isRtl } = useLanguage();
   const [babies, setBabies] = useState<Baby[]>([]);
   const [parents, setParents] = useState<User[]>([]);
   const [loading, setLoading] = useState(true);
@@ -48,7 +50,7 @@ export const BabiesPage: React.FC = () => {
       const data = await api.getBabies({ search: q, gender: g });
       setBabies(data);
     } catch (err) {
-      setError(err instanceof ApiError ? err.message : 'Unable to load newborn registry.');
+      setError(err instanceof ApiError ? err.message : t('babies.loadError'));
     } finally {
       setLoading(false);
     }
@@ -106,32 +108,34 @@ export const BabiesPage: React.FC = () => {
         birth_weight: Number(form.birth_weight),
         parent: form.parent ? Number(form.parent) : null,
       };
+      const displayName = isRtl ? form.name_ar || form.name_en : form.name_en;
       if (editingBaby) {
         await api.updateBaby(editingBaby.id, payload);
-        setSuccess(`Updated infant record ${form.name_en}.`);
+        setSuccess(t('babies.updatedMsg', { name: displayName }));
       } else {
         await api.createBaby(payload);
-        setSuccess(`Registered newborn ${form.name_en} (${form.mrn}).`);
+        setSuccess(t('babies.createdMsg', { name: displayName, mrn: form.mrn }));
       }
       setModalOpen(false);
       await loadBabies();
     } catch (err) {
-      setError(err instanceof ApiError ? err.message : 'Failed to save infant record.');
+      setError(err instanceof ApiError ? err.message : t('babies.loadError'));
     } finally {
       setSaving(false);
     }
   };
 
   const handleDelete = async (baby: Baby) => {
-    if (!window.confirm(`Delete newborn record for ${baby.name_en} (${baby.mrn})? This removes linked bottles and verifications.`)) {
+    const displayName = isRtl ? baby.name_ar || baby.name_en : baby.name_en;
+    if (!window.confirm(t('babies.deleteConfirm', { name: displayName, mrn: baby.mrn }))) {
       return;
     }
     try {
       await api.deleteBaby(baby.id);
-      setSuccess(`Deleted record ${baby.name_en}.`);
+      setSuccess(t('babies.deletedMsg', { name: displayName }));
       await loadBabies();
     } catch (err) {
-      setError(err instanceof ApiError ? err.message : 'Failed to delete infant record.');
+      setError(err instanceof ApiError ? err.message : t('babies.loadError'));
     }
   };
 
@@ -139,10 +143,8 @@ export const BabiesPage: React.FC = () => {
     <div className="space-y-6">
       <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
         <div>
-          <h1 className="text-2xl font-bold tracking-tight text-slate-900">Newborn Registry</h1>
-          <p className="mt-1 text-sm text-slate-500">
-            Bilingual NICU infant charts, biometric enrollment readiness, and EBM bottle counts.
-          </p>
+          <h1 className="text-2xl font-bold tracking-tight text-slate-900">{t('babies.title')}</h1>
+          <p className="mt-1 text-sm text-slate-500">{t('babies.subtitle')}</p>
         </div>
         {!isParent && (
           <button
@@ -151,7 +153,7 @@ export const BabiesPage: React.FC = () => {
             className="inline-flex items-center gap-2 rounded-xl bg-teal-700 px-4 py-2.5 text-sm font-semibold text-white shadow-xs hover:bg-teal-800"
           >
             <Plus className="h-4 w-4" />
-            Register Newborn
+            {t('babies.registerBtn')}
           </button>
         )}
       </div>
@@ -159,7 +161,6 @@ export const BabiesPage: React.FC = () => {
       {error && <AlertBanner type="error" message={error} onDismiss={() => setError(null)} />}
       {success && <AlertBanner type="success" message={success} onDismiss={() => setSuccess(null)} />}
 
-      {/* Search & Filter */}
       <form
         onSubmit={(e) => {
           e.preventDefault();
@@ -168,17 +169,17 @@ export const BabiesPage: React.FC = () => {
         className="flex flex-col gap-3 rounded-2xl border border-slate-200 bg-white p-4 sm:flex-row"
       >
         <div className="relative flex-1">
-          <Search className="pointer-events-none absolute top-2.5 left-3.5 h-4 w-4 text-slate-400" />
+          <Search className="pointer-events-none absolute top-2.5 start-3.5 h-4 w-4 text-slate-400" />
           <input
             type="search"
             value={search}
             onChange={(e) => setSearch(e.target.value)}
-            placeholder="Search by MRN, English name, Arabic name, or visit number..."
-            className="w-full rounded-xl border border-slate-300 py-2 pr-3 pl-10 text-sm focus:border-teal-600 focus:ring-2 focus:ring-teal-600/20 focus:outline-none"
+            placeholder={t('babies.searchPlaceholder')}
+            className="w-full rounded-xl border border-slate-300 py-2 pe-3 ps-10 text-sm focus:border-teal-600 focus:ring-2 focus:ring-teal-600/20 focus:outline-none"
           />
         </div>
         <select
-          aria-label="Filter by gender"
+          aria-label={t('babies.allGenders')}
           value={genderFilter}
           onChange={(e) => {
             setGenderFilter(e.target.value);
@@ -186,29 +187,25 @@ export const BabiesPage: React.FC = () => {
           }}
           className="rounded-xl border border-slate-300 px-3.5 py-2 text-sm focus:border-teal-600 focus:outline-none"
         >
-          <option value="">All Genders</option>
-          <option value="male">Male</option>
-          <option value="female">Female</option>
+          <option value="">{t('babies.allGenders')}</option>
+          <option value="male">{t('gender.male')}</option>
+          <option value="female">{t('gender.female')}</option>
         </select>
         <button
           type="submit"
           className="rounded-xl bg-slate-900 px-4 py-2 text-sm font-medium text-white hover:bg-slate-800"
         >
-          Search
+          {t('common.search')}
         </button>
       </form>
 
       {loading ? (
-        <LoadingState label="Loading newborn registry..." />
+        <LoadingState label={t('babies.loading')} />
       ) : babies.length === 0 ? (
         <EmptyState
           icon={<BabyIcon className="h-6 w-6" />}
-          title="No newborns found"
-          description={
-            isParent
-              ? 'No infants are currently linked to your parent account. Contact NICU administration.'
-              : 'Register a newborn to begin enrolling biometrics, EBM bottles, and two-nurse milk verifications.'
-          }
+          title={t('babies.emptyTitle')}
+          description={isParent ? t('babies.emptyParentDesc') : t('babies.emptyStaffDesc')}
           action={
             !isParent && (
               <button
@@ -216,7 +213,7 @@ export const BabiesPage: React.FC = () => {
                 onClick={openCreateModal}
                 className="rounded-xl bg-teal-700 px-4 py-2 text-sm font-semibold text-white hover:bg-teal-800"
               >
-                Register First Newborn
+                {t('babies.registerFirstBtn')}
               </button>
             )
           }
@@ -235,51 +232,60 @@ export const BabiesPage: React.FC = () => {
                       to={`/babies/${baby.id}`}
                       className="text-base font-semibold text-slate-900 hover:text-teal-700"
                     >
-                      {baby.name_en}
+                      {isRtl ? baby.name_ar : baby.name_en}
                     </Link>
-                    <p dir="rtl" className="font-arabic text-sm text-slate-600">
-                      {baby.name_ar}
+                    <p
+                      dir={isRtl ? 'ltr' : 'rtl'}
+                      className="font-arabic text-sm text-slate-500"
+                    >
+                      {isRtl ? baby.name_en : baby.name_ar}
                     </p>
                   </div>
                   <StatusBadge
-                    label={baby.gender === 'male' ? 'Male' : 'Female'}
+                    label={t(`gender.${baby.gender}`)}
                     variant={baby.gender === 'male' ? 'teal' : 'indigo'}
                   />
                 </div>
 
                 <dl className="mt-4 grid grid-cols-2 gap-x-4 gap-y-2 text-xs">
                   <div>
-                    <dt className="text-slate-400">MRN</dt>
+                    <dt className="text-slate-400">{t('babies.mrn')}</dt>
                     <dd className="font-mono font-semibold text-slate-800">{baby.mrn}</dd>
                   </div>
                   <div>
-                    <dt className="text-slate-400">Days of Life</dt>
-                    <dd className="font-medium text-slate-800">{baby.days_of_life} days</dd>
+                    <dt className="text-slate-400">{t('babies.daysOfLife')}</dt>
+                    <dd className="font-medium text-slate-800">
+                      {t('babies.daysUnit', { count: baby.days_of_life })}
+                    </dd>
                   </div>
                   <div>
-                    <dt className="text-slate-400">GA / CGA</dt>
+                    <dt className="text-slate-400">{t('babies.gaCga')}</dt>
                     <dd className="font-medium text-slate-800">
                       {baby.gestational_age_at_birth}w / {baby.corrected_gestational_age}w
                     </dd>
                   </div>
                   <div>
-                    <dt className="text-slate-400">Birth Weight</dt>
+                    <dt className="text-slate-400">{t('babies.birthWeight')}</dt>
                     <dd className="font-medium text-slate-800">{baby.birth_weight} g</dd>
                   </div>
                 </dl>
 
                 <div className="mt-4 flex flex-wrap gap-1.5">
                   <StatusBadge
-                    label={`${baby.bottles_count ?? 0} Bottles`}
+                    label={t('babies.bottlesBadge', { count: baby.bottles_count ?? 0 })}
                     variant="slate"
                   />
                   <StatusBadge
-                    label={baby.has_mother_info ? 'Mother Linked' : 'Mother Missing'}
+                    label={
+                      baby.has_mother_info ? t('babies.motherLinked') : t('babies.motherMissing')
+                    }
                     variant={baby.has_mother_info ? 'emerald' : 'amber'}
                   />
                   {(baby.pending_verifications_count ?? 0) > 0 && (
                     <StatusBadge
-                      label={`${baby.pending_verifications_count} Pending Verify`}
+                      label={t('babies.pendingVerifyBadge', {
+                        count: baby.pending_verifications_count ?? 0,
+                      })}
                       variant="amber"
                     />
                   )}
@@ -291,14 +297,14 @@ export const BabiesPage: React.FC = () => {
                   to={`/babies/${baby.id}`}
                   className="text-sm font-semibold text-teal-700 hover:text-teal-800"
                 >
-                  Open Clinical Chart →
+                  {t('babies.openChart')} {isRtl ? '←' : '→'}
                 </Link>
                 {!isParent && (
                   <div className="flex items-center gap-1">
                     <button
                       type="button"
                       onClick={() => openEditModal(baby)}
-                      aria-label={`Edit ${baby.name_en}`}
+                      aria-label={t('common.edit')}
                       className="rounded-lg p-1.5 text-slate-400 hover:bg-slate-100 hover:text-slate-700"
                     >
                       <Edit2 className="h-4 w-4" />
@@ -306,7 +312,7 @@ export const BabiesPage: React.FC = () => {
                     <button
                       type="button"
                       onClick={() => handleDelete(baby)}
-                      aria-label={`Delete ${baby.name_en}`}
+                      aria-label={t('common.delete')}
                       className="rounded-lg p-1.5 text-slate-400 hover:bg-rose-50 hover:text-rose-600"
                     >
                       <Trash2 className="h-4 w-4" />
@@ -319,17 +325,24 @@ export const BabiesPage: React.FC = () => {
         </div>
       )}
 
-      {/* Create / Edit Baby Modal */}
       <Modal
         open={modalOpen}
-        title={editingBaby ? `Edit Newborn — ${editingBaby.name_en}` : 'Register Newborn'}
-        subtitle="Enter NICU admission demographics and medical identifiers."
+        title={
+          editingBaby
+            ? t('babies.modalEditTitle', {
+                name: isRtl ? editingBaby.name_ar : editingBaby.name_en,
+              })
+            : t('babies.modalCreateTitle')
+        }
+        subtitle={t('babies.modalSubtitle')}
         onClose={() => setModalOpen(false)}
       >
         <form onSubmit={handleSave} className="space-y-4">
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
             <div>
-              <label className="block text-xs font-medium text-slate-700">Name (English) *</label>
+              <label className="block text-xs font-medium text-slate-700">
+                {t('babies.fieldNameEn')}
+              </label>
               <input
                 required
                 value={form.name_en}
@@ -338,7 +351,9 @@ export const BabiesPage: React.FC = () => {
               />
             </div>
             <div>
-              <label className="block text-xs font-medium text-slate-700">Name (Arabic) *</label>
+              <label className="block text-xs font-medium text-slate-700">
+                {t('babies.fieldNameAr')}
+              </label>
               <input
                 required
                 dir="rtl"
@@ -348,7 +363,9 @@ export const BabiesPage: React.FC = () => {
               />
             </div>
             <div>
-              <label className="block text-xs font-medium text-slate-700">MRN *</label>
+              <label className="block text-xs font-medium text-slate-700">
+                {t('babies.fieldMrn')}
+              </label>
               <input
                 required
                 value={form.mrn}
@@ -358,7 +375,9 @@ export const BabiesPage: React.FC = () => {
               />
             </div>
             <div>
-              <label className="block text-xs font-medium text-slate-700">Visit Number *</label>
+              <label className="block text-xs font-medium text-slate-700">
+                {t('babies.fieldVisit')}
+              </label>
               <input
                 required
                 value={form.visit_number}
@@ -367,7 +386,9 @@ export const BabiesPage: React.FC = () => {
               />
             </div>
             <div>
-              <label className="block text-xs font-medium text-slate-700">Passport / National ID *</label>
+              <label className="block text-xs font-medium text-slate-700">
+                {t('babies.fieldPassport')}
+              </label>
               <input
                 required
                 value={form.passport_or_id}
@@ -376,7 +397,9 @@ export const BabiesPage: React.FC = () => {
               />
             </div>
             <div>
-              <label className="block text-xs font-medium text-slate-700">Birth Certificate ID *</label>
+              <label className="block text-xs font-medium text-slate-700">
+                {t('babies.fieldBirthCert')}
+              </label>
               <input
                 required
                 value={form.birth_certificate_id}
@@ -385,7 +408,9 @@ export const BabiesPage: React.FC = () => {
               />
             </div>
             <div>
-              <label className="block text-xs font-medium text-slate-700">Date of Birth *</label>
+              <label className="block text-xs font-medium text-slate-700">
+                {t('babies.fieldDob')}
+              </label>
               <input
                 type="date"
                 required
@@ -395,7 +420,9 @@ export const BabiesPage: React.FC = () => {
               />
             </div>
             <div>
-              <label className="block text-xs font-medium text-slate-700">Current Date *</label>
+              <label className="block text-xs font-medium text-slate-700">
+                {t('babies.fieldCurrentDate')}
+              </label>
               <input
                 type="date"
                 required
@@ -405,7 +432,9 @@ export const BabiesPage: React.FC = () => {
               />
             </div>
             <div>
-              <label className="block text-xs font-medium text-slate-700">Gender *</label>
+              <label className="block text-xs font-medium text-slate-700">
+                {t('babies.fieldGender')}
+              </label>
               <select
                 value={form.gender}
                 onChange={(e) =>
@@ -413,12 +442,14 @@ export const BabiesPage: React.FC = () => {
                 }
                 className="mt-1 w-full rounded-xl border border-slate-300 px-3 py-2 text-sm"
               >
-                <option value="male">Male</option>
-                <option value="female">Female</option>
+                <option value="male">{t('gender.male')}</option>
+                <option value="female">{t('gender.female')}</option>
               </select>
             </div>
             <div>
-              <label className="block text-xs font-medium text-slate-700">Birth Weight (g) *</label>
+              <label className="block text-xs font-medium text-slate-700">
+                {t('babies.fieldWeight')}
+              </label>
               <input
                 type="number"
                 step="0.1"
@@ -431,7 +462,7 @@ export const BabiesPage: React.FC = () => {
             </div>
             <div>
               <label className="block text-xs font-medium text-slate-700">
-                Gestational Age at Birth (weeks) *
+                {t('babies.fieldGa')}
               </label>
               <input
                 type="number"
@@ -447,7 +478,7 @@ export const BabiesPage: React.FC = () => {
             </div>
             <div>
               <label className="block text-xs font-medium text-slate-700">
-                Corrected Gestational Age (weeks) *
+                {t('babies.fieldCga')}
               </label>
               <input
                 type="number"
@@ -462,7 +493,9 @@ export const BabiesPage: React.FC = () => {
               />
             </div>
             <div>
-              <label className="block text-xs font-medium text-slate-700">Days of Life *</label>
+              <label className="block text-xs font-medium text-slate-700">
+                {t('babies.fieldDaysOfLife')}
+              </label>
               <input
                 type="number"
                 min="0"
@@ -475,14 +508,14 @@ export const BabiesPage: React.FC = () => {
             {isAdmin && (
               <div>
                 <label className="block text-xs font-medium text-slate-700">
-                  Linked Parent Portal Account (Optional)
+                  {t('babies.fieldParent')}
                 </label>
                 <select
                   value={form.parent}
                   onChange={(e) => setForm((f) => ({ ...f, parent: e.target.value }))}
                   className="mt-1 w-full rounded-xl border border-slate-300 px-3 py-2 text-sm"
                 >
-                  <option value="">No parent account linked</option>
+                  <option value="">{t('babies.noParent')}</option>
                   {parents.map((p) => (
                     <option key={p.id} value={p.id}>
                       {p.first_name || p.last_name
@@ -501,14 +534,18 @@ export const BabiesPage: React.FC = () => {
               onClick={() => setModalOpen(false)}
               className="rounded-xl border border-slate-300 px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50"
             >
-              Cancel
+              {t('common.cancel')}
             </button>
             <button
               type="submit"
               disabled={saving}
               className="rounded-xl bg-teal-700 px-5 py-2 text-sm font-semibold text-white hover:bg-teal-800 disabled:opacity-60"
             >
-              {saving ? 'Saving...' : editingBaby ? 'Save Changes' : 'Register Newborn'}
+              {saving
+                ? t('common.saving')
+                : editingBaby
+                  ? t('babies.saveChanges')
+                  : t('babies.registerBtn')}
             </button>
           </div>
         </form>

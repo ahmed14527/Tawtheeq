@@ -2,9 +2,22 @@ import { describe, expect, it, vi, beforeEach } from 'vitest';
 import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router-dom';
+import { LanguageProvider } from '../context/LanguageContext';
 import { AuthProvider } from '../context/AuthContext';
 import { AppRoutes } from '../App';
 import { setTokens } from '../api/client';
+
+function renderApp(initialEntries: string[] = ['/']) {
+  return render(
+    <LanguageProvider>
+      <AuthProvider>
+        <MemoryRouter initialEntries={initialEntries}>
+          <AppRoutes />
+        </MemoryRouter>
+      </AuthProvider>
+    </LanguageProvider>,
+  );
+}
 
 function mockFetchRoutes(routes: Record<string, { status?: number; body: unknown }>) {
   return vi.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
@@ -27,17 +40,13 @@ describe('Tawtheeq Clinical Frontend', () => {
   beforeEach(() => {
     vi.restoreAllMocks();
     localStorage.clear();
+    document.documentElement.lang = 'en';
+    document.documentElement.dir = 'ltr';
   });
 
   it('redirects unauthenticated users to the login screen and validates empty fields', async () => {
     const user = userEvent.setup();
-    render(
-      <AuthProvider>
-        <MemoryRouter initialEntries={['/']}>
-          <AppRoutes />
-        </MemoryRouter>
-      </AuthProvider>,
-    );
+    renderApp(['/']);
 
     expect(await screen.findByText(/Clinical Portal Sign In/i)).toBeInTheDocument();
 
@@ -47,15 +56,28 @@ describe('Tawtheeq Clinical Frontend', () => {
     ).toBeInTheDocument();
   });
 
+  it('switches cleanly to Arabic with RTL layout direction and persists language', async () => {
+    const user = userEvent.setup();
+    renderApp(['/login']);
+
+    const switchBtn = await screen.findByRole('button', { name: 'العربية' });
+    await user.click(switchBtn);
+
+    expect(await screen.findByText(/تسجيل الدخول للبوابة السريرية/i)).toBeInTheDocument();
+    expect(document.documentElement.dir).toBe('rtl');
+    expect(document.documentElement.lang).toBe('ar');
+    expect(localStorage.getItem('tawtheeq_lang')).toBe('ar');
+
+    // Switch back to English
+    await user.click(screen.getByRole('button', { name: 'English' }));
+    expect(await screen.findByText(/Clinical Portal Sign In/i)).toBeInTheDocument();
+    expect(document.documentElement.dir).toBe('ltr');
+    expect(document.documentElement.lang).toBe('en');
+  });
+
   it('validates mismatched passwords on the registration page', async () => {
     const user = userEvent.setup();
-    render(
-      <AuthProvider>
-        <MemoryRouter initialEntries={['/register']}>
-          <AppRoutes />
-        </MemoryRouter>
-      </AuthProvider>,
-    );
+    renderApp(['/register']);
 
     expect(await screen.findByText(/Register for Tawtheeq/i)).toBeInTheDocument();
 
@@ -98,13 +120,7 @@ describe('Tawtheeq Clinical Frontend', () => {
       },
     });
 
-    render(
-      <AuthProvider>
-        <MemoryRouter initialEntries={['/']}>
-          <AppRoutes />
-        </MemoryRouter>
-      </AuthProvider>,
-    );
+    renderApp(['/']);
 
     expect(await screen.findByText(/2 Nurse account\(s\) awaiting approval/i)).toBeInTheDocument();
     expect(screen.getByText('3 / 4')).toBeInTheDocument();
@@ -168,17 +184,9 @@ describe('Tawtheeq Clinical Frontend', () => {
       },
     });
 
-    render(
-      <AuthProvider>
-        <MemoryRouter initialEntries={['/verifications']}>
-          <AppRoutes />
-        </MemoryRouter>
-      </AuthProvider>,
-    );
+    renderApp(['/verifications']);
 
-    expect(
-      await screen.findByText(/You initiated Step 1 as Nurse 1/i),
-    ).toBeInTheDocument();
+    expect(await screen.findByText(/You initiated Step 1 as Nurse 1/i)).toBeInTheDocument();
 
     const confirmButton = screen.getByRole('button', { name: /Nurse 2 Confirm Safe to Feed/i });
     expect(confirmButton).toBeDisabled();
@@ -245,13 +253,7 @@ describe('Tawtheeq Clinical Frontend', () => {
       },
     });
 
-    render(
-      <AuthProvider>
-        <MemoryRouter initialEntries={['/verifications']}>
-          <AppRoutes />
-        </MemoryRouter>
-      </AuthProvider>,
-    );
+    renderApp(['/verifications']);
 
     const confirmButton = await screen.findByRole('button', {
       name: /Nurse 2 Confirm Safe to Feed/i,
